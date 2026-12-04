@@ -172,7 +172,8 @@ const MODS=[
 {id:'gpu',t:'GPU',d:'Shader pesado a resolución nativa que se reajusta solo para tener la GPU siempre llena.',on:1},
 {id:'vid',t:'Motor de vídeo',d:'Codifica y decodifica sin parar la imagen de la GPU en HEVC o H.264 por hardware, a tasa de bits muy alta.',on:1},
 {id:'hdr',t:'Pantalla HDR',d:'Vídeo blanco HDR en media pantalla: pide al panel su brillo extra, por encima del máximo normal.',on:1},
-{id:'cam',t:'Cámara y linterna',d:'Cámara trasera a la máxima resolución, grabando y analizando cada fotograma, con la linterna encendida si Safari lo permite.',on:1,ext:1},
+{id:'cam',t:'Cámara',d:'Cámara trasera a la máxima resolución, grabando y analizando cada fotograma.',on:1,ext:1},
+{id:'torch',t:'Linterna',d:'Flash trasero encendido sin parar. Usa la cámara por debajo aunque el módulo Cámara esté apagado.',on:1,ext:1},
 {id:'gps',t:'GPS',d:'Posición de alta precisión sin pausa.',on:1,ext:1},
 {id:'sens',t:'Sensores',d:'Acelerómetro y giroscopio a la máxima frecuencia.',on:1,ext:1},
 {id:'net',t:'Red',d:'Cuatro descargas en paralelo sin parar. Con datos móviles puede gastar varios GB por hora: mejor con Wi-Fi.',on:0,ext:1},
@@ -258,17 +259,29 @@ const hdr={start(){document.body.classList.add('hdr');const isH=matchMedia('(dyn
 hv.play().then(()=>setSt('hdr','on',isH?'Reproduciendo en HDR':'Reproduciendo; Safari no informa HDR, queda blanco al máximo')).catch(()=>setSt('hdr','bad','Safari no dejó reproducir el vídeo'))},
 stop(){document.body.classList.remove('hdr');setSt('hdr','','Apagado')}};
 
-/* Cámara y linterna */
-let camS=null,camT=0,camRec=null;const cvv=$('#camv');
-const cam={async start(){if(camS)return;try{if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('');
-const s=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:3840},height:{ideal:2160},frameRate:{ideal:60}}});
-if(!running){s.getTracks().forEach(x=>x.stop());return}camS=s;cvv.srcObject=s;await cvv.play().catch(()=>{});
-const tr=s.getVideoTracks()[0];let torch=false;try{const c=tr.getCapabilities?tr.getCapabilities():{};if(c.torch){await tr.applyConstraints({advanced:[{torch:true}]});torch=true}}catch(e){}
-const se=tr.getSettings?tr.getSettings():{};const c2=document.createElement('canvas');c2.width=960;c2.height=540;const x=c2.getContext('2d',{willReadFrequently:true});let sum=0;
+/* Cámara y linterna: dos módulos que comparten la cámara trasera */
+let camS=null,camT=0,camRec=null,camW=false,torW=false,camHi=false,camQ=Promise.resolve();const cvv=$('#camv');
+const camSync=()=>{camQ=camQ.then(camDo,camDo)};
+function camHeavy(on){
+if(on&&!camT&&camS){const c2=document.createElement('canvas');c2.width=960;c2.height=540;const x=c2.getContext('2d',{willReadFrequently:true});let sum=0;
 camT=setInterval(()=>{if(cvv.readyState>=2){x.drawImage(cvv,0,0,960,540);const p=x.getImageData(0,0,960,540).data;for(let i=0;i<p.length;i+=32)sum+=p[i]}},40);
-let rec='';try{if(window.MediaRecorder){camRec=new MediaRecorder(s,{videoBitsPerSecond:60e6});camRec.ondataavailable=()=>{};camRec.start(1000);rec=' · grabando'}}catch(e){camRec=null}
-setSt('cam','on',`${se.width||'?'}×${se.height||'?'}${rec} · linterna ${torch?'encendida':'no disponible en Safari'}`)}catch(e){camS=null;setSt('cam','bad',blk(e))}},
-stop(){clearInterval(camT);try{camRec&&camRec.state!=='inactive'&&camRec.stop()}catch(e){}camRec=null;if(camS)camS.getTracks().forEach(t=>t.stop());camS=null;cvv.srcObject=null;setSt('cam','','Apagado')}};
+try{if(window.MediaRecorder){camRec=new MediaRecorder(camS,{videoBitsPerSecond:60e6});camRec.ondataavailable=()=>{};camRec.start(1000)}}catch(e){camRec=null}}
+else if(!on&&camT){clearInterval(camT);camT=0;try{camRec&&camRec.state!=='inactive'&&camRec.stop()}catch(e){}camRec=null}}
+async function camDo(){const need=running&&(camW||torW);
+if(!need){camHeavy(false);if(camS){camS.getTracks().forEach(t=>t.stop());camS=null;cvv.srcObject=null}return}
+try{if(!camS){if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('');const hi=camW;
+const s=await navigator.mediaDevices.getUserMedia({audio:false,video:hi?{facingMode:{ideal:'environment'},width:{ideal:3840},height:{ideal:2160},frameRate:{ideal:60}}:{facingMode:{ideal:'environment'},width:{ideal:640},height:{ideal:480}}});
+camS=s;camHi=hi;cvv.srcObject=s;await cvv.play().catch(()=>{});if(!running||!(camW||torW))return camDo()}
+const tr=camS.getVideoTracks()[0];
+if(camW&&!camHi){try{await tr.applyConstraints({width:{ideal:3840},height:{ideal:2160},frameRate:{ideal:60}})}catch(e){}camHi=true}
+const caps=tr.getCapabilities?tr.getCapabilities():{};
+try{await tr.applyConstraints({advanced:[{torch:torW}]});if(torW)setSt('torch','on',caps.torch?'Encendida':'Pedida a iOS: comprueba que se ve la luz')}
+catch(e){if(torW)setSt('torch','bad','Safari no deja controlar la linterna en este iPhone')}
+camHeavy(camW);
+if(camW){const se=tr.getSettings?tr.getSettings():{};setSt('cam','on',`${se.width||'?'}×${se.height||'?'}${camRec?' · grabando':''} · analizando cada fotograma`)}}
+catch(e){camHeavy(false);if(camS){camS.getTracks().forEach(t=>t.stop());camS=null}if(camW)setSt('cam','bad',blk(e));if(torW)setSt('torch','bad',blk(e))}}
+const cam={start(){camW=true;setSt('cam','on','Abriendo la cámara…');camSync()},stop(){camW=false;camSync();setSt('cam','','Apagado')}};
+const torch={start(){torW=true;setSt('torch','on','Encendiendo…');camSync()},stop(){torW=false;camSync();setSt('torch','','Apagado')}};
 
 /* GPS */
 let gW=null,gFix=0;
@@ -297,7 +310,7 @@ const aud={start(){if(aSrc)return;try{ac=ac||new(window.AudioContext||window.web
 aSrc=ac.createBufferSource();aSrc.buffer=b;aSrc.loop=true;const g=ac.createGain();g.gain.value=.5;aSrc.connect(g).connect(ac.destination);aSrc.start();setSt('aud','on','Sonando')}catch(e){aSrc=null;setSt('aud','bad','Safari no dejó reproducir audio')}},
 stop(){try{aSrc&&aSrc.stop()}catch(e){}aSrc=null;setSt('aud','','Apagado')}};
 
-const MOD={cpu,gpu,vid,hdr,cam,gps,sens,net,aud};
+const MOD={cpu,gpu,vid,hdr,cam,torch,gps,sens,net,aud};
 
 /* Pantalla encendida */
 let wl=null;async function wake(){try{if('wakeLock' in navigator){wl=await navigator.wakeLock.request('screen');return true}}catch(e){}return false}
