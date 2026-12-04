@@ -63,6 +63,7 @@ body.run #hud{display:flex}
 #start.stop{background:var(--ink);border-color:var(--ink);color:var(--bg)}
 .pct{display:flex;align-items:center;gap:8px;color:var(--mute)}
 .pct input{width:4.6em;min-height:44px;font-size:16px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:var(--bg)}
+.note .acts{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}.note .pri{background:var(--hot);border-color:var(--hot);color:#fff;font-weight:600}
 .note{border-left:3px solid var(--hot);padding:10px 14px;background:var(--card);border-radius:0 10px 10px 0;margin:0 0 16px;max-width:80ch}
 .fig{position:relative;height:clamp(220px,34vw,340px);border:1px solid var(--line);border-radius:14px;overflow:hidden}
 .fig>svg{position:absolute;inset:0;width:100%;height:100%}
@@ -224,7 +225,7 @@ cv.addEventListener('webglcontextrestored',()=>{try{glInit();glLost=false}catch(
 function frame(t){if(!gOn)return;gRaf=requestAnimationFrame(frame);if(!gl||glLost)return;
 const d=Math.min(3,devicePixelRatio||1),W=Math.round(cv.clientWidth*d)&~1,H=Math.round(cv.clientHeight*d)&~1;if(!W||!H)return;
 if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}
-if(gLast){gFt.push(t-gLast);if(gFt.length>=12){const a=avg(gFt);gFt=[];if(a<50){gN=Math.min(6000,Math.ceil(gN*1.15));gTop=Math.max(gTop,gN)}else if(a>400)gN=Math.max(8,gN>>1);else if(a>150)gN=Math.max(8,Math.floor(gTop*.35),Math.floor(gN*.85))}}
+if(gLast){gFt.push(t-gLast);if(gFt.length>=12){const a=avg(gFt);gFt=[];if(a<40){gN=Math.min(3000,Math.ceil(gN*1.12));gTop=Math.max(gTop,gN)}else if(a>300)gN=Math.max(8,gN>>1);else if(a>100)gN=Math.max(8,Math.floor(gTop*.35),Math.floor(gN*.85))}}
 gLast=t;gl.viewport(0,0,W,H);gl.uniform2f(uR,W,H);gl.uniform1f(uT,t/1000);gl.uniform1i(uN,gN);gl.drawArrays(gl.TRIANGLES,0,3);gFrames++;gWork+=gN*W*H;if(ve&&!ve.rec)vidFeed(W,H)}
 const gpu={start(){if(gOn)return;try{if(!gl)glInit()}catch(e){gl=null;setSt('gpu','bad','No se pudo iniciar: '+e.message);return}
 gOn=true;gLast=0;gFt=[];gN=64;gTop=0;document.body.classList.add('gpu');gRaf=requestAnimationFrame(frame);setSt('gpu','on','Ajustando carga…')},
@@ -246,7 +247,7 @@ function vidFeed(W,H){const v=ve;
 if(!v.enc){if(!v.busy&&!v.fail)vidSetup(W,H);return}
 if(v.w!==W||v.h!==H){try{v.enc.close()}catch(e){}try{v.dec&&v.dec.close()}catch(e){}v.enc=v.dec=v.dcfg=null;return}
 if(v.enc.state!=='configured')return;
-if(v.enc.encodeQueueSize>=4)return;let f=null;try{f=new VideoFrame(cv,{timestamp:v.ts=(v.ts||0)+16667});v.enc.encode(f,{keyFrame:v.n%60===0});v.n++;const g=new VideoFrame(f,{timestamp:v.ts+=16667});v.enc.encode(g,{keyFrame:v.n%60===0});g.close();v.n++}catch(e){try{v.enc.close()}catch(_){}v.enc=null;v.fail=true;vidRec()}finally{f&&f.close()}}
+if(v.enc.encodeQueueSize>=4)return;let f=null;try{f=new VideoFrame(cv,{timestamp:v.ts=(v.ts||0)+16667});v.enc.encode(f,{keyFrame:v.n%60===0});v.n++}catch(e){try{v.enc.close()}catch(_){}v.enc=null;v.fail=true;vidRec()}finally{f&&f.close()}}
 function vidRec(){const v=ve;if(!v||v.rec)return;try{if(!cv.captureStream||!window.MediaRecorder)throw 0;
 const mt=['video/mp4;codecs=hvc1','video/mp4;codecs=avc1','video/mp4','video/webm'].find(m=>MediaRecorder.isTypeSupported(m));
 v.rec=new MediaRecorder(cv.captureStream(60),mt?{mimeType:mt,videoBitsPerSecond:80e6}:{videoBitsPerSecond:80e6});v.rec.ondataavailable=e=>{v.bytes+=e.data.size};v.rec.start(1000);setSt('vid','on','Grabando la imagen de la GPU')}
@@ -358,12 +359,13 @@ if(!gOn)setSt('vid','bad','Necesita la GPU encendida: codifica su imagen');
 else if(ve.enc&&ve.codec)setSt('vid','on',`${ve.codec.startsWith('hvc')?'HEVC':ve.codec.startsWith('avc')?'H.264':ve.codec.toUpperCase()} ${ve.w}×${ve.h} · ${n} codificados/s · ${dn} decodificados/s`);
 else if(ve.rec)setSt('vid','on',`Grabando la imagen de la GPU · ${Math.round(ve.bytes/1e6)} MB`)}
 if(now-(S.ls||0)>=S.step*1000){S.ls=now;S.samples.push([Math.round((now-S.start)/1000),cP,gP]);if(S.samples.length>1200){S.samples=S.samples.filter((_,i)=>i%2==0);S.step*=2}draw()}
-if(++ticks%5==0)save()}
-function startRun(resume){running=true;cH=[];gH=[];cpuOps=0;gWork=0;gFrames=0;
-if(!resume){const p=Math.round(+$('#pct').value);S={start:Date.now(),last:Date.now(),pct:p>0&&p<=100?p:null,samples:[],step:10,ls:0,pause:0,running:true}}
+S.diag=gOn?gN:0;if(++ticks%5==0||now-S.seg<30000)save()}
+function startRun(resume,tap){running=true;cH=[];gH=[];cpuOps=0;gWork=0;gFrames=0;
+if(!resume){const old=store.get('bd_cur',null);if(old&&old.paused)addLog(old,'Safari la cerró');const p=Math.round(+$('#pct').value);S={start:Date.now(),last:Date.now(),pct:p>0&&p<=100?p:null,samples:[],step:10,ls:0,pause:0,running:true}}
+S.running=true;S.paused=false;S.seg=Date.now();
 document.body.classList.add('run');document.body.classList.remove('panel');$('#start').textContent='Parar prueba';$('#start').classList.add('stop');
 hv.play().catch(()=>{});
-for(const m of MODS)if(cfg[m.id]){if(resume&&(m.id==='aud'||m.id==='sens'))setSt(m.id,'bad','Necesita un toque: apaga y enciende el interruptor');else MOD[m.id].start()}
+for(const m of MODS)if(cfg[m.id]){if(resume&&!tap&&(m.id==='aud'||m.id==='sens'))setSt(m.id,'bad','Necesita un toque: apaga y enciende el interruptor');else MOD[m.id].start()}
 wake().then(ok=>{if(!ok&&running)note('Safari no deja mantener la pantalla encendida desde aquí: pon Bloqueo automático en «Nunca» o la prueba se parará cuando se apague la pantalla.')});
 clearInterval(tk);tk=setInterval(onTick,1000);save()}
 function stopRun(end){running=false;clearInterval(tk);for(const m of MODS){MOD[m.id].stop();setSt(m.id,'',idle(m))}
@@ -380,8 +382,18 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 addEventListener('pagehide',save);
 
 renderLog();
+function crashNote(c){const b=$('#banner'),seg=c.last-(c.seg||c.start);b.textContent='';b.hidden=false;$('#hN').textContent='';
+const p=document.createElement('span');p.textContent=`Safari ha cerrado y recargado la página ${seg<60000?'a los '+Math.max(1,Math.round(seg/1000))+' s':'tras '+dur(seg)} de ponerse en marcha${c.diag?' (GPU a '+c.diag+' iteraciones por píxel)':''}. Suele pasar cuando iOS cierra la pestaña por usar demasiada memoria o GPU. La prueba está guardada y lleva ${dur(c.last-c.start)}. Si vuelve a pasar, apaga «Motor de vídeo» y, si sigue, «Cámara».`;
+const r=document.createElement('div');r.className='acts';
+const k=document.createElement('button');k.className='pri';k.textContent='Continuar la prueba';k.onclick=()=>{note('');S=c;startRun(true,true)};
+const e=document.createElement('button');e.textContent='Terminarla y guardarla';e.onclick=()=>{addLog(c,'Safari la cerró');store.set('bd_cur',null);note('');draw()};
+r.append(k,e);b.append(p,r)}
 const cur=store.get('bd_cur',null);
-if(cur&&cur.running){if(Date.now()-cur.last<90000){S=cur;startRun(true);note('La página se recargó y la prueba ha seguido sola.')}
+if(cur&&location.hash==='#parar'){addLog(cur,'Parada con #parar');store.set('bd_cur',null);note('He cerrado y guardado la prueba que seguía abierta.')}
+else if(cur&&cur.paused)crashNote(cur);
+else if(cur&&cur.running){if(Date.now()-cur.last<90000){cur.crashes=(cur.crashes||0)+1;const seg=cur.last-(cur.seg||cur.start);
+if(seg>180000&&cur.crashes<=5){S=cur;startRun(true);note(`Safari recargó la página y la prueba ha seguido sola (${cur.crashes} ${cur.crashes>1?'veces':'vez'}).`)}
+else{cur.running=false;cur.paused=true;store.set('bd_cur',cur);crashNote(cur)}}
 else{addLog(cur,'Se apagó o se cerró');store.set('bd_cur',null);note(`Tu última prueba duró ${dur(cur.last-cur.start)}${cur.pct?' desde el '+cur.pct+'%':''}, hasta que el iPhone se apagó o se cerró la página.`)}}
 draw();
 }
