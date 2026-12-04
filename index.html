@@ -195,13 +195,13 @@ onmessage=e=>{if(e.data&&e.data.wasm){try{X=new WebAssembly.Instance(new WebAsse
 function loop(){const t0=performance.now();let i=0,s=0,d;
 if(X){while((d=performance.now()-t0)<40){if(d>=s*20){X.stream(16777216);s++}acc+=X.burn(20000);i++}}
 else{while(performance.now()-t0<40){for(let j=0;j<4000;j++){const k=(i*7919+j)&131071;acc=(acc+Math.sqrt(Math.abs(b[k])+j)*Math.sin(acc+j))%1e6;b[k]=acc}i++}}
-ops+=i;if(run)mc.port2.postMessage(0)}
+ops+=i;const now=performance.now();if(now-rep>=1000){postMessage([ops*1000/(now-rep),acc]);ops=0;rep=now}if(run)mc.port2.postMessage(0)}
 const mc=new MessageChannel();mc.port1.onmessage=loop;
-setInterval(()=>{postMessage([ops,acc]);ops=0},1000)`;
-let wk=[],cpuOps=0,simd=0;
+let rep=performance.now();`;
+let wk=[],wRate=[],simd=0;
 const cpu={start(){if(wk.length)return;const n=Math.max(5,Math.min(12,navigator.hardwareConcurrency||6)-1);const url=URL.createObjectURL(new Blob([WSRC],{type:'text/javascript'}));simd=0;
-try{for(let i=0;i<n;i++){const w=new Worker(url);w.onmessage=e=>{if(Array.isArray(e.data))cpuOps+=e.data[0];else if(e.data.simd&&++simd===n)setSt('cpu','on',n+' hilos al 100% · SIMD y RAM')};if(WASM)w.postMessage({wasm:WASM.slice().buffer});w.postMessage(1);wk.push(w)}setSt('cpu','on',n+' hilos al 100%')}catch(e){setSt('cpu','bad','No se pudieron crear hilos')}},
-stop(){wk.forEach(w=>w.terminate());wk=[];setSt('cpu','','Apagado')}};
+try{for(let i=0;i<n;i++){const w=new Worker(url),k=i;w.onmessage=e=>{if(Array.isArray(e.data))wRate[k]=e.data[0];else if(e.data.simd&&++simd===n)setSt('cpu','on',n+' hilos al 100% · SIMD y RAM')};if(WASM)w.postMessage({wasm:WASM.slice().buffer});w.postMessage(1);wk.push(w)}setSt('cpu','on',n+' hilos al 100%')}catch(e){setSt('cpu','bad','No se pudieron crear hilos')}},
+stop(){wk.forEach(w=>w.terminate());wk=[];wRate=[];setSt('cpu','','Apagado')}};
 
 /* GPU */
 const VS=`#version 300 es
@@ -344,7 +344,7 @@ const ro=new ResizeObserver(()=>draw());ro.observe(fig);
 let tk=0,ticks=0,cH=[],gH=[];
 const save=()=>{if(S)store.set('bd_cur',S)};
 function onTick(){const now=Date.now();if(now-S.last>15000)S.pause=(S.pause||0)+(now-S.last-1000);S.last=now;
-const c=cpuOps;cpuOps=0;cH.push(c);if(cH.length>5)cH.shift();const g=gWork,f=gFrames;gWork=0;gFrames=0;gH.push(g);if(gH.length>5)gH.shift();
+const c=wRate.reduce((x,y)=>x+(y||0),0);cH.push(c);if(cH.length>5)cH.shift();const g=gWork,f=gFrames;gWork=0;gFrames=0;gH.push(g);if(gH.length>5)gH.shift();
 let cP=null,gP=null;
 if(wk.length&&cH.length>=3){const a=avg(cH);if(a>0){S.cp=Math.max(S.cp||0,a);cP=Math.round(100*a/S.cp)}}
 if(gOn&&gl&&gH.length>=3){const a=avg(gH);if(a>0){S.gp=Math.max(S.gp||0,a);gP=Math.round(100*a/S.gp)}}
@@ -360,7 +360,7 @@ else if(ve.enc&&ve.codec)setSt('vid','on',`${ve.codec.startsWith('hvc')?'HEVC':v
 else if(ve.rec)setSt('vid','on',`Grabando la imagen de la GPU · ${Math.round(ve.bytes/1e6)} MB`)}
 if(now-(S.ls||0)>=S.step*1000){S.ls=now;S.samples.push([Math.round((now-S.start)/1000),cP,gP]);if(S.samples.length>1200){S.samples=S.samples.filter((_,i)=>i%2==0);S.step*=2}draw()}
 S.diag=gOn?gN:0;if(++ticks%5==0||now-S.seg<30000)save()}
-function startRun(resume,tap){running=true;cH=[];gH=[];cpuOps=0;gWork=0;gFrames=0;
+function startRun(resume,tap){running=true;cH=[];gH=[];gWork=0;gFrames=0;
 if(!resume){const old=store.get('bd_cur',null);if(old&&old.paused)addLog(old,'Safari la cerró');const p=Math.round(+$('#pct').value);S={start:Date.now(),last:Date.now(),pct:p>0&&p<=100?p:null,samples:[],step:10,ls:0,pause:0,running:true}}
 S.running=true;S.paused=false;S.seg=Date.now();
 document.body.classList.add('run');document.body.classList.remove('panel');$('#start').textContent='Parar prueba';$('#start').classList.add('stop');
