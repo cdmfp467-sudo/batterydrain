@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Banco de descarga</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: banco de pruebas de taller, directo y técnico
+   IDEA: la hoja de un dinamómetro: cronómetro y una traza de rendimiento que cae con el calor
+   PICTURE: traza CPU/GPU en vivo bajo un cronómetro grande; en marcha, la pantalla entera arde en blanco
+   COLOUR and TYPE: fondo blanco (lo que más gasta en OLED), tinta negra, naranja calor #ff4f00; Geist
+   LAYOUT: lectura y botón arriba, módulos, ajustes, registro, seguridad */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#141517);--ink:light-dark(#111214,#eceef0);--mute:light-dark(#5d6168,#9aa0a8);--line:light-dark(#e1e3e6,#2c2e33);--card:light-dark(#f3f4f5,#1d1f22);--hot:#ff4f00;--ok:light-dark(#0a7a3e,#46c27c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Geist,system-ui,-apple-system,sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
+h1,h2{font-weight:650;line-height:1.05;text-wrap:balance;margin:0}h2{font-size:28px;margin-bottom:14px}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px);max-width:1240px;margin:0 auto}.band+.band{border-top:1px solid var(--line)}
+.n{font-variant-numeric:tabular-nums;white-space:nowrap}.how{max-width:70ch;color:var(--mute)}
+button,input,textarea{font:inherit;color:inherit}
+button{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 16px;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+.scroll{overflow-x:auto}[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<style>
+#gl{display:none}
+#hdr{position:fixed;left:0;bottom:0;width:2px;height:2px;opacity:.02;pointer-events:none}
+#camv{position:fixed;right:0;bottom:0;width:2px;height:2px;opacity:.02;pointer-events:none}
+body.run{background:#fff}
+body.run main{display:none}
+body.run.panel main{display:block;position:relative;z-index:3;background:var(--bg);padding-top:96px}
+body.run.gpu #gl{display:block;position:fixed;inset:0;width:100vw;height:100dvh;z-index:1}
+body.run.hdr #hdr{top:0;bottom:auto;width:100vw;height:50dvh;opacity:1;object-fit:cover;z-index:2}
+#hud{display:none;position:fixed;z-index:4;left:8px;right:8px;top:8px;background:rgba(0,0,0,.8);color:#fff;border-radius:14px;padding:8px 8px 8px 14px;gap:4px 14px;align-items:center;flex-wrap:wrap;font-size:15px;font-weight:500}
+body.run #hud{display:flex}
+#hud .sp{flex:1}#hT{font-size:20px;font-weight:650}
+#hud button{background:rgba(255,255,255,.16);border:0;color:#fff;min-height:40px}
+#hN{flex-basis:100%;font-size:13px;color:#ffb28a}#hN:empty{display:none}
+</style>
+<canvas id="gl"></canvas>
+<video id="hdr" muted playsinline loop preload="auto" src="data:video/mp4;base64,AAAAHGZ0eXBpc29tAAACAGlzb21pc28ybXA0MQAADU9tb292AAAAbG12aGQAAAAAAAAAAAAAAAAAAAPoAAAH0AABAAABAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAAMeXRyYWsAAABcdGtoZAAAAAMAAAAAAAAAAAAAAAEAAAAAAAAH0AAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAEAAAAAAgAAAAIAAAAAAACRlZHRzAAAAHGVsc3QAAAAAAAAAAQAAB9AAAEAAAAEAAAAAC/FtZGlhAAAAIG1kaGQAAAAAAAAAAAAAAAAAAEAAAACAAFXEAAAAAAAtaGRscgAAAAAAAAAAdmlkZQAAAAAAAAAAAAAAAFZpZGVvSGFuZGxlcgAAAAucbWluZgAAABR2bWhkAAAAAQAAAAAAAAAAAAAAJGRpbmYAAAAcZHJlZgAAAAAAAAABAAAADHVybCAAAAABAAALXHN0YmwAAAqUc3RzZAAAAAAAAAABAAAKhGh2YzEAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAAAgACAAEgAAABIAAAAAAAAAAEVTGF2YzYwLjMxLjEwMiBsaWJ4MjY1AAAAAAAAAAAAAAAY//8AAAntaHZjQwECIAAAAJAAAAAAAB7wAPz9+voAAA8EoAABABhAAQwB//8CIAAAAwCQAAADAAADAB6VmAmhAAEALUIBAQIgAAADAJAAAAMAAAMAHqAQICBNllZpJMrwFqEiASCAAAADAIAAAAMBBKIAAQAHRAHBcrQiQCcAAwAJTgGQBAPoA+iAAB5OAYkYM8KGxB1MC7iE0D6APRNAQgCYloAAAAMAAYAJQ04BBf///////////z4sot4JtRdH27tVpP5/wvxOeDI2NSAoYnVpbGQgMTk5KSAtIDMuNSsxLWYwYzEwMjJiNjpbTGludXhdW0dDQyAxMy4yLjBdWzY0IGJpdF0gMTBiaXQgLSBILjI2NS9IRVZDIGNvZGVjIC0gQ29weXJpZ2h0IDIwMTMtMjAxOCAoYykgTXVsdGljb3Jld2FyZSwgSW5jIC0gaHR0cDovL3gyNjUub3JnIC0gb3B0aW9uczogY3B1aWQ9MTExMTAzOSBmcmFtZS10aHJlYWRzPTEgbm8td3BwIG5vLXBtb2RlIG5vLXBtZSBuby1wc25yIG5vLXNzaW0gbG9nLWxldmVsPTAgYml0ZGVwdGg9MTAgaW5wdXQtY3NwPTEgZnBzPTIvMSBpbnB1dC1yZXM9MTI4eDEyOCBpbnRlcmxhY2U9MCB0b3RhbC1mcmFtZXM9MCBsZXZlbC1pZGM9MCBoaWdoLXRpZXI9MSB1aGQtYmQ9MCByZWY9MyBuby1hbGxvdy1ub24tY29uZm9ybWFuY2UgcmVwZWF0LWhlYWRlcnMgYW5uZXhiIG5vLWF1ZCBuby1ocmQgaW5mbyBoYXNoPTAgbm8tdGVtcG9yYWwtbGF5ZXJzIG9wZW4tZ29wIG1pbi1rZXlpbnQ9MiBrZXlpbnQ9MjUwIGdvcC1sb29rYWhlYWQ9MCBiZnJhbWVzPTQgYi1hZGFwdD0yIGItcHlyYW1pZCBiZnJhbWUtYmlhcz0wIHJjLWxvb2thaGVhZD0yMCBsb29rYWhlYWQtc2xpY2VzPTAgc2NlbmVjdXQ9NDAgaGlzdC1zY2VuZWN1dD0wIHJhZGw9MCBuby1zcGxpY2Ugbm8taW50cmEtcmVmcmVzaCBjdHU9NjQgbWluLWN1LXNpemU9OCBuby1yZWN0IG5vLWFtcCBtYXgtdHUtc2l6ZT0zMiB0dS1pbnRlci1kZXB0aD0xIHR1LWludHJhLWRlcHRoPTEgbGltaXQtdHU9MCByZG9xLWxldmVsPTAgZHluYW1pYy1yZD0wLjAwIG5vLXNzaW0tcmQgc2lnbmhpZGUgbm8tdHNraXAgbnItaW50cmE9MCBuci1pbnRlcj0wIG5vLWNvbnN0cmFpbmVkLWludHJhIHN0cm9uZy1pbnRyYS1zbW9vdGhpbmcgbWF4LW1lcmdlPTMgbGltaXQtcmVmcz0xIG5vLWxpbWl0LW1vZGVzIG1lPTEgc3VibWU9MiBtZXJhbmdlPTU3IHRlbXBvcmFsLW12cCBuby1mcmFtZS1kdXAgbm8taG1lIHdlaWdodHAgbm8td2VpZ2h0YiBuby1hbmFseXplLXNyYy1waWNzIGRlYmxvY2s9MDowIHNhbyBuby1zYW8tbm9uLWRlYmxvY2sgcmQ9MyBzZWxlY3RpdmUtc2FvPTQgZWFybHktc2tpcCByc2tpcCBuby1mYXN0LWludHJhIG5vLXRza2lwLWZhc3Qgbm8tY3UtbG9zc2xlc3MgYi1pbnRyYSBuby1zcGxpdHJkLXNraXAgcmRwZW5hbHR5PTAgcHN5LXJkPTIuMDAgcHN5LXJkb3E9MC4wMCBuby1yZC1yZWZpbmUgbm8tbG9zc2xlc3MgY2JxcG9mZnM9MCBjcnFwb2Zmcz0wIHJjPWNyZiBjcmY9MjguMCBxY29tcD0wLjYwIHFwc3RlcD00IHN0YXRzLXdyaXRlPTAgc3RhdHMtcmVhZD0wIGlwcmF0aW89MS40MCBwYnJhdGlvPTEuMzAgYXEtbW9kZT0yIGFxLXN0cmVuZ3RoPTEuMDAgY3V0cmVlIHpvbmUtY291bnQ9MCBuby1zdHJpY3QtY2JyIHFnLXNpemU9MzIgbm8tcmMtZ3JhaW4gcXBtYXg9NjkgcXBtaW49MCBuby1jb25zdC12YnYgc2FyPTEgb3ZlcnNjYW49MCB2aWRlb2Zvcm1hdD01IHJhbmdlPTAgY29sb3JwcmltPTkgdHJhbnNmZXI9MTYgY29sb3JtYXRyaXg9OSBjaHJvbWFsb2M9MCBkaXNwbGF5LXdpbmRvdz0wIG1hc3Rlci1kaXNwbGF5PUcoMTMyNTAsMzQ1MDApQig3NTAwLDMwMDApUigzNDAwMCwxNjAwMClXUCgxNTYzNSwxNjQ1MClMKDEwMDAwMDAwLDEpIGNsbD0xMDAwLDEwMDAgbWluLWx1bWE9MCBtYXgtbHVtYT0xMDIzIGxvZzItbWF4LXBvYy1sc2I9OCB2dWktdGltaW5nLWluZm8gdnVpLWhyZC1pbmZvIHNsaWNlcz0xIG5vLW9wdC1xcC1wcHMgbm8tb3B0LXJlZi1saXN0LWxlbmd0aC1wcHMgbm8tbXVsdGktcGFzcy1vcHQtcnBzIHNjZW5lY3V0LWJpYXM9MC4wNSBoaXN0LXRocmVzaG9sZD0wLjAzIG5vLW9wdC1jdS1kZWx0YS1xcCBuby1hcS1tb3Rpb24gaGRyMTAgbm8taGRyMTAtb3B0IG5vLWRoZHIxMC1vcHQgbm8taWRyLXJlY292ZXJ5LXNlaSBhbmFseXNpcy1yZXVzZS1sZXZlbD0wIGFuYWx5c2lzLXNhdmUtcmV1c2UtbGV2ZWw9MCBhbmFseXNpcy1sb2FkLXJldXNlLWxldmVsPTAgc2NhbGUtZmFjdG9yPTAgcmVmaW5lLWludHJhPTAgcmVmaW5lLWludGVyPTAgcmVmaW5lLW12PTEgcmVmaW5lLWN0dS1kaXN0b3J0aW9uPTAgbm8tbGltaXQtc2FvIGN0dS1pbmZvPTAgbm8tbG93cGFzcy1kY3QgcmVmaW5lLWFuYWx5c2lzLXR5cGU9MCBjb3B5LXBpYz0xIG1heC1hdXNpemUtZmFjdG9yPTEuMCBuby1keW5hbWljLXJlZmluZSBuby1zaW5nbGUtc2VpIG5vLWhldmMtYXEgbm8tc3Z0IG5vLWZpZWxkIHFwLWFkYXB0YXRpb24tcmFuZ2U9MS4wMCBzY2VuZWN1dC1hd2FyZS1xcD0wY29uZm9ybWFuY2Utd2luZG93LW9mZnNldHMgcmlnaHQ9MCBib3R0b209MCBkZWNvZGVyLW1heC1yYXRlPTAgbm8tdmJ2LWxpdmUtbXVsdGktcGFzc4AAAAAKZmllbAEAAAAAE2NvbHJuY2x4AAkAEAAJAAAAABBwYXNwAAAAAQAAAAEAAAAUYnRydAAAAAAAAChQAAAoUAAAABhzdHRzAAAAAAAAAAEAAAAEAAAgAAAAABRzdHNzAAAAAAAAAAEAAAABAAAAEHNkdHAAAAAAIBAQGAAAADBjdHRzAAAAAAAAAAQAAAABAABAAAAAAAEAAIAAAAAAAQAAQAAAAAABAAAAAAAAABxzdHNjAAAAAAAAAAEAAAABAAAABAAAAAEAAAAkc3RzegAAAAAAAAAAAAAABAAACegAAAAPAAAADgAAAA8AAAAUc3RjbwAAAAAAAAABAAANewAAAGJ1ZHRhAAAAWm1ldGEAAAAAAAAAIWhkbHIAAAAAAAAAAG1kaXJhcHBsAAAAAAAAAAAAAAAALWlsc3QAAAAlqXRvbwAAAB1kYXRhAAAAAQAAAABMYXZmNjAuMTYuMTAwAAAACGZyZWUAAAocbWRhdAAAABhAAQwB//8CIAAAAwCQAAADAAADAB6VmAkAAAAtQgEBAiAAAAMAkAAAAwAAAwAeoBAgIE2WVmkkyvAWoSIBIIAAAAMAgAAAAwEEAAAAB0QBwXK0IkAAAAAJTgGQBAPoA+iAAAAAHk4BiRgzwobEHUwLuITQPoA9E0BCAJiWgAAAAwABgAAACUNOAQX///////////8+LKLeCbUXR9u7VaT+f8L8TngyNjUgKGJ1aWxkIDE5OSkgLSAzLjUrMS1mMGMxMDIyYjY6W0xpbnV4XVtHQ0MgMTMuMi4wXVs2NCBiaXRdIDEwYml0IC0gSC4yNjUvSEVWQyBjb2RlYyAtIENvcHlyaWdodCAyMDEzLTIwMTggKGMpIE11bHRpY29yZXdhcmUsIEluYyAtIGh0dHA6Ly94MjY1Lm9yZyAtIG9wdGlvbnM6IGNwdWlkPTExMTEwMzkgZnJhbWUtdGhyZWFkcz0xIG5vLXdwcCBuby1wbW9kZSBuby1wbWUgbm8tcHNuciBuby1zc2ltIGxvZy1sZXZlbD0wIGJpdGRlcHRoPTEwIGlucHV0LWNzcD0xIGZwcz0yLzEgaW5wdXQtcmVzPTEyOHgxMjggaW50ZXJsYWNlPTAgdG90YWwtZnJhbWVzPTAgbGV2ZWwtaWRjPTAgaGlnaC10aWVyPTEgdWhkLWJkPTAgcmVmPTMgbm8tYWxsb3ctbm9uLWNvbmZvcm1hbmNlIHJlcGVhdC1oZWFkZXJzIGFubmV4YiBuby1hdWQgbm8taHJkIGluZm8gaGFzaD0wIG5vLXRlbXBvcmFsLWxheWVycyBvcGVuLWdvcCBtaW4ta2V5aW50PTIga2V5aW50PTI1MCBnb3AtbG9va2FoZWFkPTAgYmZyYW1lcz00IGItYWRhcHQ9MiBiLXB5cmFtaWQgYmZyYW1lLWJpYXM9MCByYy1sb29rYWhlYWQ9MjAgbG9va2FoZWFkLXNsaWNlcz0wIHNjZW5lY3V0PTQwIGhpc3Qtc2NlbmVjdXQ9MCByYWRsPTAgbm8tc3BsaWNlIG5vLWludHJhLXJlZnJlc2ggY3R1PTY0IG1pbi1jdS1zaXplPTggbm8tcmVjdCBuby1hbXAgbWF4LXR1LXNpemU9MzIgdHUtaW50ZXItZGVwdGg9MSB0dS1pbnRyYS1kZXB0aD0xIGxpbWl0LXR1PTAgcmRvcS1sZXZlbD0wIGR5bmFtaWMtcmQ9MC4wMCBuby1zc2ltLXJkIHNpZ25oaWRlIG5vLXRza2lwIG5yLWludHJhPTAgbnItaW50ZXI9MCBuby1jb25zdHJhaW5lZC1pbnRyYSBzdHJvbmctaW50cmEtc21vb3RoaW5nIG1heC1tZXJnZT0zIGxpbWl0LXJlZnM9MSBuby1saW1pdC1tb2RlcyBtZT0xIHN1Ym1lPTIgbWVyYW5nZT01NyB0ZW1wb3JhbC1tdnAgbm8tZnJhbWUtZHVwIG5vLWhtZSB3ZWlnaHRwIG5vLXdlaWdodGIgbm8tYW5hbHl6ZS1zcmMtcGljcyBkZWJsb2NrPTA6MCBzYW8gbm8tc2FvLW5vbi1kZWJsb2NrIHJkPTMgc2VsZWN0aXZlLXNhbz00IGVhcmx5LXNraXAgcnNraXAgbm8tZmFzdC1pbnRyYSBuby10c2tpcC1mYXN0IG5vLWN1LWxvc3NsZXNzIGItaW50cmEgbm8tc3BsaXRyZC1za2lwIHJkcGVuYWx0eT0wIHBzeS1yZD0yLjAwIHBzeS1yZG9xPTAuMDAgbm8tcmQtcmVmaW5lIG5vLWxvc3NsZXNzIGNicXBvZmZzPTAgY3JxcG9mZnM9MCByYz1jcmYgY3JmPTI4LjAgcWNvbXA9MC42MCBxcHN0ZXA9NCBzdGF0cy13cml0ZT0wIHN0YXRzLXJlYWQ9MCBpcHJhdGlvPTEuNDAgcGJyYXRpbz0xLjMwIGFxLW1vZGU9MiBhcS1zdHJlbmd0aD0xLjAwIGN1dHJlZSB6b25lLWNvdW50PTAgbm8tc3RyaWN0LWNiciBxZy1zaXplPTMyIG5vLXJjLWdyYWluIHFwbWF4PTY5IHFwbWluPTAgbm8tY29uc3QtdmJ2IHNhcj0xIG92ZXJzY2FuPTAgdmlkZW9mb3JtYXQ9NSByYW5nZT0wIGNvbG9ycHJpbT05IHRyYW5zZmVyPTE2IGNvbG9ybWF0cml4PTkgY2hyb21hbG9jPTAgZGlzcGxheS13aW5kb3c9MCBtYXN0ZXItZGlzcGxheT1HKDEzMjUwLDM0NTAwKUIoNzUwMCwzMDAwKVIoMzQwMDAsMTYwMDApV1AoMTU2MzUsMTY0NTApTCgxMDAwMDAwMCwxKSBjbGw9MTAwMCwxMDAwIG1pbi1sdW1hPTAgbWF4LWx1bWE9MTAyMyBsb2cyLW1heC1wb2MtbHNiPTggdnVpLXRpbWluZy1pbmZvIHZ1aS1ocmQtaW5mbyBzbGljZXM9MSBuby1vcHQtcXAtcHBzIG5vLW9wdC1yZWYtbGlzdC1sZW5ndGgtcHBzIG5vLW11bHRpLXBhc3Mtb3B0LXJwcyBzY2VuZWN1dC1iaWFzPTAuMDUgaGlzdC10aHJlc2hvbGQ9MC4wMyBuby1vcHQtY3UtZGVsdGEtcXAgbm8tYXEtbW90aW9uIGhkcjEwIG5vLWhkcjEwLW9wdCBuby1kaGRyMTAtb3B0IG5vLWlkci1yZWNvdmVyeS1zZWkgYW5hbHlzaXMtcmV1c2UtbGV2ZWw9MCBhbmFseXNpcy1zYXZlLXJldXNlLWxldmVsPTAgYW5hbHlzaXMtbG9hZC1yZXVzZS1sZXZlbD0wIHNjYWxlLWZhY3Rvcj0wIHJlZmluZS1pbnRyYT0wIHJlZmluZS1pbnRlcj0wIHJlZmluZS1tdj0xIHJlZmluZS1jdHUtZGlzdG9ydGlvbj0wIG5vLWxpbWl0LXNhbyBjdHUtaW5mbz0wIG5vLWxvd3Bhc3MtZGN0IHJlZmluZS1hbmFseXNpcy10eXBlPTAgY29weS1waWM9MSBtYXgtYXVzaXplLWZhY3Rvcj0xLjAgbm8tZHluYW1pYy1yZWZpbmUgbm8tc2luZ2xlLXNlaSBuby1oZXZjLWFxIG5vLXN2dCBuby1maWVsZCBxcC1hZGFwdGF0aW9uLXJhbmdlPTEuMDAgc2NlbmVjdXQtYXdhcmUtcXA9MGNvbmZvcm1hbmNlLXdpbmRvdy1vZmZzZXRzIHJpZ2h0PTAgYm90dG9tPTAgZGVjb2Rlci1tYXgtcmF0ZT0wIG5vLXZidi1saXZlLW11bHRpLXBhc3OAAAAAFigBr3jrr5l8L9c51fKwXFDFvXCQJGAAAAALAgHQGV+EMbT0XowAAAAKAgHgRJfh0JMcgAAAAAsAAeAk//otYJM9gA=="></video>
+<video id="camv" muted playsinline></video>
+<div id="hud"><span class="n" id="hT">0:00:00</span><span class="n" id="hC">CPU —</span><span class="n" id="hG">GPU —</span><span id="hS"></span><span class="sp"></span><button id="hPanel">Panel</button><button id="hStop">Parar</button><span id="hN"></span></div>
+<main>
+<section class="band hero">
+<style>
+.hero h1{font-size:clamp(36px,6vw,52px)}
+.hero .sub{color:var(--mute);max-width:62ch;margin:10px 0 22px;font-size:17px}
+.read{display:grid;grid-template-columns:minmax(0,1.4fr) repeat(3,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.read>div{background:var(--bg);padding:14px 16px}
+.read b{display:block;font-size:13px;font-weight:500;color:var(--mute)}
+.read span{display:block;font-size:clamp(20px,3.6vw,32px);font-weight:600;line-height:1.2}
+.read .big span{font-size:clamp(36px,7vw,52px);line-height:1.05}
+.go{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center;margin:18px 0}
+#start{background:var(--hot);border-color:var(--hot);color:#fff;font-weight:650;font-size:18px;min-height:56px;padding:0 30px}
+#start.stop{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.pct{display:flex;align-items:center;gap:8px;color:var(--mute)}
+.pct input{width:4.6em;min-height:44px;font-size:16px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:var(--bg)}
+.note{border-left:3px solid var(--hot);padding:10px 14px;background:var(--card);border-radius:0 10px 10px 0;margin:0 0 16px;max-width:80ch}
+.fig{position:relative;height:clamp(220px,34vw,340px);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+#chart text{font-size:12px;fill:var(--mute)}#chart .gl{stroke:var(--line)}#chart .pc{stroke:var(--hot);fill:none;stroke-width:2.5}#chart .pg{stroke:var(--ink);fill:none;stroke-width:1.75}
+.empty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;color:var(--mute)}
+.key{display:flex;gap:6px 18px;font-size:14px;color:var(--mute);margin-top:8px;flex-wrap:wrap}
+.key i{display:inline-block;width:16px;height:3px;vertical-align:middle;margin-right:6px;background:var(--hot)}.key i.g{background:var(--ink)}
+@media(max-width:600px){.read{grid-template-columns:repeat(3,minmax(0,1fr))}.read .big{grid-column:1/-1}.read>div{padding:12px}}
+</style>
+<h1>Banco de descarga</h1>
+<p class="sub">Pone el iPhone al límite —CPU, memoria, GPU, motor de vídeo, pantalla, cámara, linterna, GPS y radio— y mide por sí solo cuánto aguanta la batería y cuándo empieza iOS a frenarlo por calor.</p>
+<div class="read">
+<div class="big"><b>Tiempo de prueba</b><span class="n" id="rT">0:00:00</span></div>
+<div><b>CPU</b><span class="n" id="rC">—</span></div>
+<div><b>GPU</b><span class="n" id="rG">—</span></div>
+<div><b>Calor (estimado)</b><span id="rS">—</span></div>
+</div>
+<div class="go">
+<button id="start">Empezar prueba</button>
+<label class="pct">Batería al empezar <input id="pct" type="number" inputmode="numeric" min="1" max="100" value="100"> %</label>
+</div>
+<p class="note" id="banner" hidden></p>
+<div class="fig" id="fig"><svg id="chart" role="img" aria-label="Rendimiento de CPU y GPU a lo largo de la prueba"></svg><div class="empty" id="empty">La traza aparece al empezar. Cuando baja, el iPhone se ha calentado y iOS lo está frenando.</div></div>
+<div class="key"><span><i></i>CPU, % de su máximo en esta prueba</span><span><i class="g"></i>GPU, % de su máximo</span></div>
+</section>
+
+<section class="band">
+<style>
+.mods{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:12px}
+.mod{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:14px 16px;border:1px solid var(--line);border-radius:14px}
+.mod h3{margin:0;font-size:17px;font-weight:600;align-self:center}
+.mod p{margin:0;grid-column:1/-1;color:var(--mute);font-size:14px}
+.mod .st{grid-column:1/-1;font-size:14px;font-weight:500;margin-top:4px}
+.st.on{color:var(--ok)}.st.bad{color:var(--hot)}
+.sw{appearance:none;-webkit-appearance:none;width:52px;height:32px;border-radius:16px;background:var(--line);position:relative;cursor:pointer;margin:6px 0;flex:none}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0004;transition:transform .2s}
+.sw:checked{background:var(--hot)}.sw:checked::after{transform:translateX(20px)}
+</style>
+<h2>Qué se pone a trabajar</h2>
+<p class="how" id="frameNote" hidden>Estás en la vista de Claude: aquí funcionan CPU, memoria, GPU, motor de vídeo, pantalla y altavoz. Cámara, linterna, GPS, sensores y red solo funcionan en la versión completa, el mismo archivo abierto desde su propia dirección.</p>
+<div class="mods" id="mods"></div>
+</section>
+
+<section class="band">
+<style>.more{font-size:19px;font-weight:600;margin:26px 0 10px}.steps{margin:0;padding-left:1.3em;max-width:72ch}.steps li{margin:0 0 10px}.steps b{font-weight:600}.path{color:var(--mute)}</style>
+<h2>Antes de empezar, en Ajustes</h2>
+<ol class="steps">
+<li><b>Bloqueo automático: Nunca.</b> <span class="path">Pantalla y brillo › Bloqueo automático.</span> Si la pantalla se apaga, Safari congela la página y la prueba se para.</li>
+<li><b>Modo de bajo consumo desactivado</b>, y también el modo de energía adaptativo si tu modelo lo tiene. <span class="path">Batería.</span> Con bajo consumo iOS fuerza el bloqueo a los 30 s.</li>
+<li><b>Brillo al máximo y Brillo automático desactivado.</b> <span class="path">Accesibilidad › Pantalla y tamaño de texto › Brillo automático.</span></li>
+<li><b>Wi-Fi, Bluetooth y datos móviles encendidos.</b> Si usas el altavoz: sin modo silencio y volumen al máximo.</li>
+<li><b>Para el desgaste a largo plazo, límite de carga al 100%.</b> <span class="path">Batería › Carga.</span> Con el límite al 80% cada ciclo es más suave.</li>
+<li>Abre la página en <b>Safari</b>, pulsa «Empezar prueba», acepta los permisos y no toques nada más.</li>
+</ol>
+<h3 class="more">Para gastar todavía más</h3>
+<ul class="steps">
+<li><b>Red por 5G en vez de Wi-Fi.</b> Activa el módulo Red, apaga el Wi-Fi y pon <span class="path">Datos móviles › Opciones › Voz y datos › 5G activado</span>. La radio móvil gasta bastante más que el Wi-Fi, y aún más donde hay poca cobertura. Consume muchos datos: solo con tarifa ilimitada.</li>
+<li><b>Compartir Internet</b> encendido, con otro aparato conectado y descargando algo.</li>
+<li><b>Altavoz</b> activado con el volumen al máximo y sin modo silencio.</li>
+</ul>
+</section>
+
+<section class="band">
+<style>
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-weight:500;color:var(--mute);font-size:14px}.r{text-align:right}
+td input{width:5.5em;min-height:40px;font-size:16px;border:1px solid var(--line);border-radius:8px;padding:0 8px;background:var(--bg)}
+.del{min-height:36px;padding:0 12px;font-size:14px}
+.tools{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:14px}
+#csv{width:100%;min-height:140px;margin-top:10px;font-size:13px;border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--card)}
+.proto{margin:6px 0 18px;padding-left:1.3em;max-width:72ch;color:var(--mute)}
+</style>
+<h2>Registro de pruebas</h2>
+<p class="how">Cada prueba guarda su duración. Si el iPhone se queda sin batería y se apaga, al volver a abrir esta página la prueba se cierra sola con la hora del último latido.</p>
+<ol class="proto">
+<li><b>Corto plazo:</b> carga al 100%, empieza y deja que se apague. La duración es tu cifra.</li>
+<li><b>Largo plazo:</b> carga de nuevo al 100% y repite. Cada semana apunta en la fila la salud y los ciclos que marca Ajustes (Batería › Salud de la batería; los ciclos también en General › Información) y mira cómo cae la duración.</li>
+</ol>
+<div class="scroll"><table class="stack"><thead><tr><th>Fecha</th><th class="r">Duración</th><th class="r">Inicio</th><th>Final</th><th>Salud %</th><th>Ciclos</th><th></th></tr></thead><tbody id="log"></tbody></table></div>
+<p id="logEmpty" class="how">Aún no hay pruebas.</p>
+<div class="tools"><button id="copy">Copiar como CSV</button><span id="msg" class="how" aria-live="polite"></span></div>
+<textarea id="csv" readonly hidden aria-label="Datos en CSV"></textarea>
+</section>
+
+<section class="band">
+<h2>Calor y seguridad</h2>
+<p class="how">iOS se protege solo: al calentarse baja el rendimiento (lo verás en la traza), atenúa la pantalla, pausa la carga y, en el límite, muestra el aviso de temperatura y se apaga. Aun así, déjalo sobre una superficie dura y al aire; nunca bajo una almohada, al sol o dentro de un coche, y no lo dejes cargando en caliente mientras duermes. Si la pantalla se levanta, el marco se abomba o huele raro, para y llévalo al servicio técnico.</p>
+</section>
+</main>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let framed=false;try{framed=window.self!==window.top}catch(e){framed=true}
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const clock=ms=>{const s=Math.max(0,Math.floor(ms/1000));return Math.floor(s/3600)+':'+pad(Math.floor(s%3600/60))+':'+pad(s%60)};
+const dur=ms=>{const m=Math.round(ms/60000);return m<60?m+' min':Math.floor(m/60)+' h '+pad(m%60)+' min'};
+const when=t=>new Date(t).toLocaleString('es-ES',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0;
+const heat=p=>p==null?'—':p>=90?'Frío':p>=75?'Templado':p>=55?'Caliente':'Muy caliente';
+
+const MODS=[
+{id:'cpu',t:'CPU',d:'Todos los núcleos al 100% con cálculo vectorial (SIMD) y barridos continuos de la memoria RAM.',on:1},
+{id:'gpu',t:'GPU',d:'Shader pesado a resolución nativa que se reajusta solo para tener la GPU siempre llena.',on:1},
+{id:'vid',t:'Motor de vídeo',d:'Codifica y decodifica sin parar la imagen de la GPU en HEVC o H.264 por hardware, a tasa de bits muy alta.',on:1},
+{id:'hdr',t:'Pantalla HDR',d:'Vídeo blanco HDR en media pantalla: pide al panel su brillo extra, por encima del máximo normal.',on:1},
+{id:'cam',t:'Cámara y linterna',d:'Cámara trasera a la máxima resolución, grabando y analizando cada fotograma, con la linterna encendida si Safari lo permite.',on:1,ext:1},
+{id:'gps',t:'GPS',d:'Posición de alta precisión sin pausa.',on:1,ext:1},
+{id:'sens',t:'Sensores',d:'Acelerómetro y giroscopio a la máxima frecuencia.',on:1,ext:1},
+{id:'net',t:'Red',d:'Cuatro descargas en paralelo sin parar. Con datos móviles puede gastar varios GB por hora: mejor con Wi-Fi.',on:0,ext:1},
+{id:'aud',t:'Altavoz',d:'Ruido continuo por el altavoz. Quita el modo silencio y sube el volumen.',on:0}
+];
+const cfg=Object.assign(Object.fromEntries(MODS.map(m=>[m.id,!!m.on])),store.get('bd_cfg',{}));
+const idle=m=>framed&&m.ext?'Seguramente bloqueado en esta vista':'Listo';
+function setSt(id,cls,txt){const el=document.getElementById('st-'+id);if(el){el.className='st '+cls;el.textContent=txt}}
+const blk=e=>framed?'Bloqueado en la vista de Claude: usa la versión completa':'Sin permiso o no disponible'+(e&&e.name?' ('+e.name+')':'');
+function note(t){$('#banner').textContent=t;$('#banner').hidden=!t;$('#hN').textContent=t}
+$('#mods').innerHTML=MODS.map(m=>`<div class="mod"><h3><label for="sw-${m.id}">${m.t}</label></h3><input class="sw" type="checkbox" id="sw-${m.id}"${cfg[m.id]?' checked':''}><p>${m.d}</p><div class="st" id="st-${m.id}">${idle(m)}</div></div>`).join('');
+$('#frameNote').hidden=!framed;
+
+/* CPU */
+const WASM=(()=>{try{const b=Uint8Array.from(atob('AGFzbQEAAAABCwJgAX8BfWABfwF/AwMCAAEFBAEAgAIHFwMDbWVtAgAEYnVybgAABnN0cmVhbQABCrcDAvcCAQ57Q2r7fz/9EyENQ/fMkjj9EyEOQ5qZmT79EyEBQzMzsz79EyECQ83MzD79EyEDQ2Zm5j79EyEEQwAAAD/9EyEFQ83MDD/9EyEGQ5qZGT/9EyEHQ2ZmJj/9EyEIQzMzMz/9EyEJQwAAQD/9EyEKQ83MTD/9EyELQ5qZWT/9EyEMA0AgASAN/eYBIA795AEhASACIA395gEgDv3kASECIAMgDf3mASAO/eQBIQMgBCAN/eYBIA795AEhBCAFIA395gEgDv3kASEFIAYgDf3mASAO/eQBIQYgByAN/eYBIA795AEhByAIIA395gEgDv3kASEIIAkgDf3mASAO/eQBIQkgCiAN/eYBIA795AEhCiALIA395gEgDv3kASELIAwgDf3mASAO/eQBIQwgAEEBayEAIABBAEoNAAsgASAC/eQBIAP95AEgBP3kASAF/eQBIAb95AEgB/3kASAI/eQBIAn95AEgCv3kASAL/eQBIAz95AH9HwALPAIBfwF7A0AgASAB/QAEAEEB/RH9rgH9CwQAIAIgAf0ABBD9rgEhAiABQSBqIQEgASAASQ0ACyAC/RsACw=='),c=>c.charCodeAt(0));return WebAssembly.validate(b)?b:null}catch(e){return null}})();
+const WSRC=`let run=0,ops=0,acc=1,X=null;const b=new Float64Array(131072);
+onmessage=e=>{if(e.data&&e.data.wasm){try{X=new WebAssembly.Instance(new WebAssembly.Module(e.data.wasm)).exports}catch(err){X=null}postMessage({simd:!!X});return}const was=run;run=e.data;if(run&&!was)loop()};
+function loop(){const t0=performance.now();let i=0,s=0,d;
+if(X){while((d=performance.now()-t0)<40){if(d>=s*20){X.stream(16777216);s++}acc+=X.burn(20000);i++}}
+else{while(performance.now()-t0<40){for(let j=0;j<4000;j++){const k=(i*7919+j)&131071;acc=(acc+Math.sqrt(Math.abs(b[k])+j)*Math.sin(acc+j))%1e6;b[k]=acc}i++}}
+ops+=i;if(run)setTimeout(loop,0)}
+setInterval(()=>{postMessage([ops,acc]);ops=0},1000)`;
+let wk=[],cpuOps=0,simd=0;
+const cpu={start(){if(wk.length)return;const n=Math.max(6,Math.min(12,navigator.hardwareConcurrency||6));const url=URL.createObjectURL(new Blob([WSRC],{type:'text/javascript'}));simd=0;
+try{for(let i=0;i<n;i++){const w=new Worker(url);w.onmessage=e=>{if(Array.isArray(e.data))cpuOps+=e.data[0];else if(e.data.simd&&++simd===n)setSt('cpu','on',n+' hilos al 100% · SIMD y RAM')};if(WASM)w.postMessage({wasm:WASM.slice().buffer});w.postMessage(1);wk.push(w)}setSt('cpu','on',n+' hilos al 100%')}catch(e){setSt('cpu','bad','No se pudieron crear hilos')}},
+stop(){wk.forEach(w=>w.terminate());wk=[];setSt('cpu','','Apagado')}};
+
+/* GPU */
+const VS=`#version 300 es
+in vec2 p;void main(){gl_Position=vec4(p,0.,1.);}`;
+const FS=`#version 300 es
+precision highp float;uniform vec2 r;uniform float t;uniform int n;out vec4 o;
+void main(){vec2 uv=(gl_FragCoord.xy*2.-r)/min(r.x,r.y);vec2 z=uv;float a=0.;
+for(int i=0;i<n;i++){z=vec2(sin(z.y*1.7+t*.31),cos(z.x*1.3-t*.23))+uv*.9;a+=exp(-dot(z,z));}
+float v=a/float(n);vec3 c=.92+.08*cos(6.2832*(v*2.+t*.04+vec3(0.,.33,.67)));
+float g=fract(sin(dot(gl_FragCoord.xy+fract(t*7.)*131.,vec2(12.9898,78.233)))*43758.5453);o=vec4(c+.08*(g-.5),1.);}`;
+const cv=$('#gl');let gl=null,uR,uT,uN,gN=64,gRaf=0,gLast=0,gFt=[],gWork=0,gFrames=0,gOn=false;
+function glInit(){gl=cv.getContext('webgl2',{antialias:false,alpha:false,depth:false,powerPreference:'high-performance'});if(!gl)throw new Error('sin WebGL2');
+const sh=(k,s)=>{const o=gl.createShader(k);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(o));return o};
+const pr=gl.createProgram();gl.attachShader(pr,sh(gl.VERTEX_SHADER,VS));gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,FS));gl.linkProgram(pr);gl.useProgram(pr);
+gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+const loc=gl.getAttribLocation(pr,'p');gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);
+uR=gl.getUniformLocation(pr,'r');uT=gl.getUniformLocation(pr,'t');uN=gl.getUniformLocation(pr,'n')}
+let glLost=false;
+cv.addEventListener('webglcontextlost',e=>{e.preventDefault();glLost=true;gN=Math.max(8,gN>>1);setSt('gpu','bad','iOS reinició la GPU; bajando la carga')});
+cv.addEventListener('webglcontextrestored',()=>{try{glInit();glLost=false}catch(e){}});
+function frame(t){if(!gOn)return;gRaf=requestAnimationFrame(frame);if(!gl||glLost)return;
+const d=Math.min(3,devicePixelRatio||1),W=Math.round(cv.clientWidth*d)&~1,H=Math.round(cv.clientHeight*d)&~1;if(!W||!H)return;
+if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}
+if(gLast){gFt.push(t-gLast);if(gFt.length>=12){const a=avg(gFt);gFt=[];if(a<30)gN=Math.min(6000,Math.ceil(gN*1.15));else if(a>55)gN=Math.max(8,Math.floor(gN*.85))}}
+gLast=t;gl.viewport(0,0,W,H);gl.uniform2f(uR,W,H);gl.uniform1f(uT,t/1000);gl.uniform1i(uN,gN);gl.drawArrays(gl.TRIANGLES,0,3);gFrames++;gWork+=gN*W*H;if(ve&&!ve.rec)vidFeed(W,H)}
+const gpu={start(){if(gOn)return;try{if(!gl)glInit()}catch(e){gl=null;setSt('gpu','bad','No se pudo iniciar: '+e.message);return}
+gOn=true;gLast=0;gFt=[];document.body.classList.add('gpu');gRaf=requestAnimationFrame(frame);setSt('gpu','on','Ajustando carga…')},
+stop(){gOn=false;cancelAnimationFrame(gRaf);document.body.classList.remove('gpu');setSt('gpu','','Apagado')}};
+
+/* Motor de vídeo: codificar y decodificar por hardware */
+let ve=null;
+const VCODECS=['hvc1.1.6.L153.B0','hvc1.1.6.L150.B0','avc1.640034','avc1.640033','avc1.64002A','vp8'];
+async function vidSetup(w,h){const v=ve;v.busy=true;let c=null;
+for(const hw of['prefer-hardware','no-preference']){for(const k of VCODECS){try{const s=await VideoEncoder.isConfigSupported({codec:k,width:w,height:h,bitrate:80e6,framerate:60,latencyMode:'realtime',hardwareAcceleration:hw});if(s.supported){c=s.config;break}}catch(e){}}if(c)break}
+if(ve!==v)return;if(!c){v.busy=false;v.fail=true;vidRec();return}
+const mkDec=()=>{v.dec=new VideoDecoder({output:f=>{v.dn++;f.close()},error:()=>{}});try{v.dec.configure(v.dcfg)}catch(e){}v.needKey=true};
+try{v.enc=new VideoEncoder({output:(ch,meta)=>{if(ve!==v)return;v.bytes+=ch.byteLength;if(meta&&meta.decoderConfig)v.dcfg=meta.decoderConfig;if(!v.dcfg)return;
+if(!v.dec||v.dec.state==='closed')mkDec();if(v.dec.state!=='configured')return;
+if(v.dec.decodeQueueSize>16)v.needKey=true;if(v.needKey&&ch.type!=='key')return;v.needKey=false;try{v.dec.decode(ch)}catch(e){v.needKey=true}},
+error:()=>{if(ve!==v)return;v.enc=null;v.fail=true;vidRec()}});
+v.enc.configure(c);v.w=w;v.h=h;v.codec=c.codec}catch(e){v.enc=null;v.fail=true;vidRec()}v.busy=false}
+function vidFeed(W,H){const v=ve;
+if(!v.enc){if(!v.busy&&!v.fail)vidSetup(W,H);return}
+if(v.w!==W||v.h!==H){try{v.enc.close()}catch(e){}try{v.dec&&v.dec.close()}catch(e){}v.enc=v.dec=v.dcfg=null;return}
+if(v.enc.state!=='configured')return;
+for(let k=0;k<2&&v.enc.encodeQueueSize<4;k++){try{const f=new VideoFrame(cv,{timestamp:v.ts=(v.ts||0)+16667});v.enc.encode(f,{keyFrame:v.n%60===0});f.close();v.n++}catch(e){try{v.enc.close()}catch(_){}v.enc=null;v.fail=true;vidRec();break}}}
+function vidRec(){const v=ve;if(!v||v.rec)return;try{if(!cv.captureStream||!window.MediaRecorder)throw 0;
+const mt=['video/mp4;codecs=hvc1','video/mp4;codecs=avc1','video/mp4','video/webm'].find(m=>MediaRecorder.isTypeSupported(m));
+v.rec=new MediaRecorder(cv.captureStream(60),mt?{mimeType:mt,videoBitsPerSecond:80e6}:{videoBitsPerSecond:80e6});v.rec.ondataavailable=e=>{v.bytes+=e.data.size};v.rec.start(1000);setSt('vid','on','Grabando la imagen de la GPU')}
+catch(e){setSt('vid','bad','Safari no deja codificar vídeo aquí')}}
+const vid={start(){if(ve)return;ve={n:0,dn:0,bytes:0,busy:false,fail:false};if('VideoEncoder' in window&&'VideoFrame' in window)setSt('vid','on','Preparando el codificador…');else vidRec()},
+stop(){const v=ve;ve=null;if(v){try{v.enc&&v.enc.close()}catch(e){}try{v.dec&&v.dec.close()}catch(e){}try{v.rec&&v.rec.state!=='inactive'&&v.rec.stop()}catch(e){}}setSt('vid','','Apagado')}};
+
+/* Pantalla HDR */
+const hv=$('#hdr');
+const hdr={start(){document.body.classList.add('hdr');const isH=matchMedia('(dynamic-range: high)').matches;
+hv.play().then(()=>setSt('hdr','on',isH?'Reproduciendo en HDR':'Reproduciendo; Safari no informa HDR, queda blanco al máximo')).catch(()=>setSt('hdr','bad','Safari no dejó reproducir el vídeo'))},
+stop(){document.body.classList.remove('hdr');setSt('hdr','','Apagado')}};
+
+/* Cámara y linterna */
+let camS=null,camT=0,camRec=null;const cvv=$('#camv');
+const cam={async start(){if(camS)return;try{if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('');
+const s=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:3840},height:{ideal:2160},frameRate:{ideal:60}}});
+if(!running){s.getTracks().forEach(x=>x.stop());return}camS=s;cvv.srcObject=s;await cvv.play().catch(()=>{});
+const tr=s.getVideoTracks()[0];let torch=false;try{const c=tr.getCapabilities?tr.getCapabilities():{};if(c.torch){await tr.applyConstraints({advanced:[{torch:true}]});torch=true}}catch(e){}
+const se=tr.getSettings?tr.getSettings():{};const c2=document.createElement('canvas');c2.width=960;c2.height=540;const x=c2.getContext('2d',{willReadFrequently:true});let sum=0;
+camT=setInterval(()=>{if(cvv.readyState>=2){x.drawImage(cvv,0,0,960,540);const p=x.getImageData(0,0,960,540).data;for(let i=0;i<p.length;i+=32)sum+=p[i]}},40);
+let rec='';try{if(window.MediaRecorder){camRec=new MediaRecorder(s,{videoBitsPerSecond:60e6});camRec.ondataavailable=()=>{};camRec.start(1000);rec=' · grabando'}}catch(e){camRec=null}
+setSt('cam','on',`${se.width||'?'}×${se.height||'?'}${rec} · linterna ${torch?'encendida':'no disponible en Safari'}`)}catch(e){camS=null;setSt('cam','bad',blk(e))}},
+stop(){clearInterval(camT);try{camRec&&camRec.state!=='inactive'&&camRec.stop()}catch(e){}camRec=null;if(camS)camS.getTracks().forEach(t=>t.stop());camS=null;cvv.srcObject=null;setSt('cam','','Apagado')}};
+
+/* GPS */
+let gW=null,gFix=0;
+const gps={start(){if(gW!=null)return;if(!navigator.geolocation){setSt('gps','bad','No disponible');return}gFix=0;
+gW=navigator.geolocation.watchPosition(p=>{gFix++;setSt('gps','on',`${gFix} lecturas · ±${Math.round(p.coords.accuracy)} m`)},
+e=>{if(e.code===1){setSt('gps','bad',framed?blk():'Sin permiso: Ajustes › Privacidad › Localización › Safari');navigator.geolocation.clearWatch(gW);gW=null}else setSt('gps','on','Buscando señal…')},
+{enableHighAccuracy:true,maximumAge:0,timeout:20000});setSt('gps','on','Pidiendo posición…')},
+stop(){if(gW!=null)navigator.geolocation.clearWatch(gW);gW=null;setSt('gps','','Apagado')}};
+
+/* Sensores */
+let sOn=false,sN=0;const onM=()=>{sN++};
+const sens={async start(){if(sOn)return;try{const D=window.DeviceMotionEvent;if(!D)throw new Error('');if(typeof D.requestPermission==='function'){const r=await D.requestPermission();if(r!=='granted')throw new Error('')}
+addEventListener('devicemotion',onM);addEventListener('deviceorientation',onM);sOn=true;sN=0;setSt('sens','on','Escuchando…')}catch(e){setSt('sens','bad',blk(e))}},
+stop(){removeEventListener('devicemotion',onM);removeEventListener('deviceorientation',onM);sOn=false;setSt('sens','','Apagado')}};
+
+/* Red */
+const NURL='https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';let nOn=false,nBytes=0;
+const net={start(){if(nOn)return;nOn=true;let fails=0;setSt('net','on','Descargando…');
+const one=async()=>{while(nOn){try{const r=await fetch(NURL+'?x='+Math.random(),{cache:'no-store'});const b=await r.arrayBuffer();nBytes+=b.byteLength;fails=0}
+catch(e){if(++fails>=8){if(nOn){nOn=false;setSt('net','bad',framed?blk():'Sin conexión')}return}await new Promise(r=>setTimeout(r,1500))}}};for(let i=0;i<4;i++)one()},
+stop(){nOn=false;setSt('net','','Apagado')}};
+
+/* Altavoz */
+let ac=null,aSrc=null;
+const aud={start(){if(aSrc)return;try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume();const n=ac.sampleRate*2,b=ac.createBuffer(1,n,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=Math.random()*2-1;
+aSrc=ac.createBufferSource();aSrc.buffer=b;aSrc.loop=true;const g=ac.createGain();g.gain.value=.5;aSrc.connect(g).connect(ac.destination);aSrc.start();setSt('aud','on','Sonando')}catch(e){aSrc=null;setSt('aud','bad','Safari no dejó reproducir audio')}},
+stop(){try{aSrc&&aSrc.stop()}catch(e){}aSrc=null;setSt('aud','','Apagado')}};
+
+const MOD={cpu,gpu,vid,hdr,cam,gps,sens,net,aud};
+
+/* Pantalla encendida */
+let wl=null;async function wake(){try{if('wakeLock' in navigator){wl=await navigator.wakeLock.request('screen');return true}}catch(e){}return false}
+
+/* Registro */
+let LOG=store.get('bd_log',[]);const saveLog=()=>store.set('bd_log',LOG);
+function renderLog(){$('#log').innerHTML=LOG.map((r,i)=>`<tr><td class="n">${esc(when(r.d))}</td><td class="r n">${esc(dur(r.dur))}</td><td class="r n">${r.pct?esc(r.pct)+'%':'—'}</td><td>${esc(r.end)}</td><td><input inputmode="decimal" data-i="${i}" data-k="h" value="${esc(r.h||'')}" aria-label="Salud de la batería en %"></td><td><input inputmode="numeric" data-i="${i}" data-k="c" value="${esc(r.c||'')}" aria-label="Ciclos de carga"></td><td><button class="del" data-del="${i}">Borrar</button></td></tr>`).join('');$('#logEmpty').hidden=LOG.length>0}
+function addLog(s,end){LOG.unshift({d:s.start,dur:s.last-s.start,pct:s.pct,end:end+(s.pause>60000?' · en pausa '+dur(s.pause):''),h:'',c:'',s:s.samples});LOG.slice(5).forEach(r=>delete r.s);saveLog();renderLog()}
+let undo=null;
+function msg(t,u){const m=$('#msg');m.textContent=t;if(u){const b=document.createElement('button');b.textContent='Deshacer';b.onclick=()=>{if(undo){LOG.splice(undo[0],0,undo[1]);undo=null;saveLog();renderLog();draw();msg('')}};m.append(' ',b)}}
+$('#log').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(!b)return;const i=+b.dataset.del;undo=[i,LOG[i]];LOG.splice(i,1);saveLog();renderLog();draw();msg('Fila borrada.',true)});
+$('#log').addEventListener('change',e=>{const t=e.target;if(t.dataset.i==null||!LOG[+t.dataset.i])return;LOG[+t.dataset.i][t.dataset.k]=t.value.trim();saveLog()});
+$('#copy').addEventListener('click',async()=>{const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+const csv=['fecha,duracion_min,bateria_inicio_pct,final,salud_pct,ciclos',...LOG.map(r=>[new Date(r.d).toLocaleString('es-ES'),Math.round(r.dur/60000),r.pct||'',r.end,r.h||'',r.c||''].map(q).join(','))].join('\n');
+try{await navigator.clipboard.writeText(csv);msg('Copiado.');$('#csv').hidden=true}catch(e){$('#csv').value=csv;$('#csv').hidden=false;$('#csv').select();msg('Aquí no se puede copiar directamente: selecciona el texto de abajo.')}});
+
+/* Gráfica */
+const fig=$('#fig'),sv=$('#chart');let S=null,running=false;
+function draw(){const W=fig.clientWidth,H=fig.clientHeight,sm=(S&&S.samples)||(LOG[0]&&LOG[0].s)||[];$('#empty').hidden=sm.length>1;if(!W||!H||sm.length<2){sv.innerHTML='';return}
+sv.setAttribute('viewBox',`0 0 ${W} ${H}`);const L=44,R=14,T=12,B=28,iw=W-L-R,ih=H-T-B,tm=Math.max(60,sm[sm.length-1][0]);
+const X=t=>L+iw*t/tm,Y=v=>T+ih*(1-Math.min(110,v)/110);
+const line=k=>{let d='',on=0;for(const s of sm){if(s[k]==null){on=0;continue}d+=(on?'L':'M')+X(s[0]).toFixed(1)+' '+Y(s[k]).toFixed(1);on=1}return d};
+const st=[60,300,600,900,1800,3600,7200,14400].find(s=>tm/s<=(W<520?4:7))||28800;
+let g='';for(const v of[0,50,100])g+=`<line class="gl" x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${L-8}" y="${Y(v)+4}" text-anchor="end">${v}%</text>`;
+for(let t=0;t<=tm;t+=st){const x=X(t);g+=`<text x="${x}" y="${H-8}" text-anchor="${x>W-40?'end':t?'middle':'start'}">${t>=3600?(+(t/3600).toFixed(1))+' h':t/60+' min'}</text>`}
+sv.innerHTML=g+`<path class="pg" d="${line(2)}"/><path class="pc" d="${line(1)}"/>`}
+const ro=new ResizeObserver(()=>draw());ro.observe(fig);
+
+/* Prueba */
+let tk=0,ticks=0,cH=[],gH=[];
+const save=()=>{if(S)store.set('bd_cur',S)};
+function onTick(){const now=Date.now();if(now-S.last>15000)S.pause=(S.pause||0)+(now-S.last-1000);S.last=now;
+const c=cpuOps;cpuOps=0;cH.push(c);if(cH.length>5)cH.shift();const g=gWork,f=gFrames;gWork=0;gFrames=0;gH.push(g);if(gH.length>5)gH.shift();
+let cP=null,gP=null;
+if(wk.length&&cH.length>=3){const a=avg(cH);if(a>0){S.cp=Math.max(S.cp||0,a);cP=Math.round(100*a/S.cp)}}
+if(gOn&&gl&&gH.length>=3){const a=avg(gH);if(a>0){S.gp=Math.max(S.gp||0,a);gP=Math.round(100*a/S.gp)}}
+const ct=clock(now-S.start),h=heat(cP??gP);
+$('#rT').textContent=ct;$('#hT').textContent=ct;$('#rC').textContent=cP==null?'—':cP+'%';$('#hC').textContent='CPU '+(cP==null?'—':cP+'%');
+$('#rG').textContent=gP==null?'—':gP+'%';$('#hG').textContent='GPU '+(gP==null?'—':gP+'% · '+f+' fps');$('#rS').textContent=h;$('#hS').textContent=h;
+if(gOn&&gl&&!glLost)setSt('gpu','on',`${gN} iteraciones por píxel · ${f} fps`);
+if(sOn){setSt('sens',sN?'on':'bad',sN?sN+' lecturas por segundo':'Sin lecturas: revisa el permiso de movimiento');sN=0}
+if(nOn)setSt('net','on',`${Math.round(nBytes/1e6)} MB descargados`);
+if(ve){const n=ve.n-(ve.pn||0),dn=ve.dn-(ve.pdn||0);ve.pn=ve.n;ve.pdn=ve.dn;
+if(!gOn)setSt('vid','bad','Necesita la GPU encendida: codifica su imagen');
+else if(ve.enc&&ve.codec)setSt('vid','on',`${ve.codec.startsWith('hvc')?'HEVC':ve.codec.startsWith('avc')?'H.264':ve.codec.toUpperCase()} ${ve.w}×${ve.h} · ${n} codificados/s · ${dn} decodificados/s`);
+else if(ve.rec)setSt('vid','on',`Grabando la imagen de la GPU · ${Math.round(ve.bytes/1e6)} MB`)}
+if(now-(S.ls||0)>=S.step*1000){S.ls=now;S.samples.push([Math.round((now-S.start)/1000),cP,gP]);if(S.samples.length>1200){S.samples=S.samples.filter((_,i)=>i%2==0);S.step*=2}draw()}
+if(++ticks%5==0)save()}
+function startRun(resume){running=true;cH=[];gH=[];cpuOps=0;gWork=0;gFrames=0;
+if(!resume){const p=Math.round(+$('#pct').value);S={start:Date.now(),last:Date.now(),pct:p>0&&p<=100?p:null,samples:[],step:10,ls:0,pause:0,running:true}}
+document.body.classList.add('run');document.body.classList.remove('panel');$('#start').textContent='Parar prueba';$('#start').classList.add('stop');
+hv.play().catch(()=>{});
+for(const m of MODS)if(cfg[m.id]){if(resume&&(m.id==='aud'||m.id==='sens'))setSt(m.id,'bad','Necesita un toque: apaga y enciende el interruptor');else MOD[m.id].start()}
+wake().then(ok=>{if(!ok&&running)note('Safari no deja mantener la pantalla encendida desde aquí: pon Bloqueo automático en «Nunca» o la prueba se parará cuando se apague la pantalla.')});
+clearInterval(tk);tk=setInterval(onTick,1000);save()}
+function stopRun(end){running=false;clearInterval(tk);for(const m of MODS){MOD[m.id].stop();setSt(m.id,'',idle(m))}
+try{wl&&wl.release()}catch(e){}wl=null;hv.pause();
+document.body.classList.remove('run','panel','hdr','gpu');$('#start').textContent='Empezar prueba';$('#start').classList.remove('stop');
+if(S){S.last=Date.now();S.running=false;addLog(S,end)}S=null;store.set('bd_cur',null);note('');draw()}
+
+$('#start').addEventListener('click',()=>running?stopRun('Parada a mano'):startRun(false));
+$('#hStop').addEventListener('click',()=>stopRun('Parada a mano'));
+$('#hPanel').addEventListener('click',()=>{document.body.classList.toggle('panel');$('#hPanel').textContent=document.body.classList.contains('panel')?'Pantalla':'Panel';draw()});
+$('#mods').addEventListener('change',e=>{const id=e.target.id.slice(3);if(!MOD[id])return;cfg[id]=e.target.checked;store.set('bd_cfg',cfg);if(running){if(cfg[id])MOD[id].start();else MOD[id].stop()}});
+$('#pct').value=store.get('bd_pct',100);$('#pct').addEventListener('change',()=>store.set('bd_pct',$('#pct').value));
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&running){wake();hv.play().catch(()=>{})}else save()});
+addEventListener('pagehide',save);
+
+renderLog();
+const cur=store.get('bd_cur',null);
+if(cur&&cur.running){if(Date.now()-cur.last<90000){S=cur;startRun(true);note('La página se recargó y la prueba ha seguido sola.')}
+else{addLog(cur,'Se apagó o se cerró');store.set('bd_cur',null);note(`Tu última prueba duró ${dur(cur.last-cur.start)}${cur.pct?' desde el '+cur.pct+'%':''}, hasta que el iPhone se apagó o se cerró la página.`)}}
+draw();
+}
+</script>
+</body>
+</html>
